@@ -132,98 +132,6 @@ function defaultUsername(role, refId) {
   const p = one(`SELECT name FROM ${t} WHERE id=?`, refId);
   return p && (slug(p.name.split(/\s+/)[0]) + refId);
 }
-if (process.env.DEMO_MODE === 'true') {
-  // 1. Ensure Demo Teacher & Demo Parent users exist
-  let teacherRow = one('SELECT * FROM teachers ORDER BY id ASC LIMIT 1');
-  if (!teacherRow) {
-    const t = run('INSERT INTO teachers(name, phone, email, qualification) VALUES(?,?,?,?)',
-      'Demo Teacher', '08000000001', 'teacher@demo.qudtech.com.ng', 'NCE / B.Sc');
-    teacherRow = { id: Number(t.lastInsertRowid) };
-  }
-  if (!one('SELECT id FROM users WHERE role=?', 'teacher')) {
-    createUser('teacher', teacherRow.id, 'demo-teacher', 'DemoPass123!');
-  }
-
-  let parentRow = one('SELECT * FROM parents ORDER BY id ASC LIMIT 1');
-  if (!parentRow) {
-    const p = run('INSERT INTO parents(name, phone, email, occupation) VALUES(?,?,?,?)',
-      'Demo Parent', '08000000002', 'parent@demo.qudtech.com.ng', 'Trader');
-    parentRow = { id: Number(p.lastInsertRowid) };
-  }
-  if (!one('SELECT id FROM users WHERE role=?', 'parent')) {
-    createUser('parent', parentRow.id, 'demo-parent', 'DemoPass123!');
-  }
-
-  // 2. Seed sample classes, subjects, students, assignments & grades if empty
-  if (!one('SELECT id FROM students LIMIT 1')) {
-    run('INSERT OR IGNORE INTO classes(name, position) VALUES(?,?)', 'JSS 1', 1);
-    run('INSERT OR IGNORE INTO classes(name, position) VALUES(?,?)', 'JSS 2', 2);
-    run('INSERT OR IGNORE INTO classes(name, position) VALUES(?,?)', 'SS 1', 3);
-
-    for (const subj of ['Mathematics', 'English Language', 'Basic Science', 'Economics']) {
-      run('INSERT OR IGNORE INTO subjects(name) VALUES(?)', subj);
-    }
-
-    const jss1 = one('SELECT id FROM classes WHERE name=?', 'JSS 1').id;
-    const ss1 = one('SELECT id FROM classes WHERE name=?', 'SS 1').id;
-    const math = one('SELECT id FROM subjects WHERE name=?', 'Mathematics').id;
-    const eng = one('SELECT id FROM subjects WHERE name=?', 'English Language').id;
-    const sci = one('SELECT id FROM subjects WHERE name=?', 'Basic Science').id;
-    const econ = one('SELECT id FROM subjects WHERE name=?', 'Economics').id;
-
-    // Assign Demo Teacher to JSS 1 & SS 1 subjects
-    run('INSERT OR IGNORE INTO assignments(teacher_id, class_id, subject_id) VALUES(?,?,?)', teacherRow.id, jss1, math);
-    run('INSERT OR IGNORE INTO assignments(teacher_id, class_id, subject_id) VALUES(?,?,?)', teacherRow.id, ss1, math);
-    run('INSERT OR IGNORE INTO assignments(teacher_id, class_id, subject_id) VALUES(?,?,?)', teacherRow.id, ss1, econ);
-
-    // Sample fake students (first 2 linked to Demo Parent)
-    const demoStudents = [
-      ['DEMO/2026/001', 'Amina', 'Bello', 'Female', jss1, parentRow.id],
-      ['DEMO/2026/002', 'Tunde', 'Adewale', 'Male', ss1, parentRow.id],
-      ['DEMO/2026/003', 'Chinedu', 'Okafor', 'Male', jss1, null],
-      ['DEMO/2026/004', 'Zainab', 'Musa', 'Female', ss1, null],
-      ['DEMO/2026/005', 'Samuel', 'Eze', 'Male', jss1, null],
-      ['DEMO/2026/006', 'Fatima', 'Yusuf', 'Female', ss1, null]
-    ];
-
-    for (const [adm, fn, ln, gender, clsId, pId] of demoStudents) {
-      const s = run(
-        'INSERT OR IGNORE INTO students(admission_no, first_name, last_name, gender, class_id, parent_id, status) VALUES(?,?,?,?,?,?,?)',
-        adm, fn, ln, gender, clsId, pId, 'active'
-      );
-      const stuId = Number(s.lastInsertRowid);
-      if (stuId) {
-        const subjs = clsId === jss1 ? [math, eng, sci] : [math, eng, econ];
-        for (const subId of subjs) {
-          run(
-            'INSERT OR IGNORE INTO grades(student_id, class_id, subject_id, session, term, ca, exam) VALUES(?,?,?,?,?,?,?)',
-            stuId, clsId, subId, '2025/2026', 1, 24, 54
-          );
-        }
-      }
-    }
-    console.log('Demo school data seeded.');
-  }
-}
-/* first run: classes, subjects and an admin account */
-function firstRun() {
-  if (!one("SELECT 1 FROM settings WHERE key='seeded'")) {
-    const names = ['Nursery 1', 'Nursery 2', 'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'];
-    tx(() => {
-      names.forEach((n, i) => run('INSERT INTO classes(name,position) VALUES(?,?)', n, i + 1));
-      ['English Language', 'Mathematics', 'Basic Science', 'Social Studies', 'Civic Education', 'Computer Studies'].forEach(n => run('INSERT INTO subjects(name) VALUES(?)', n));
-      run("INSERT INTO settings(key,value) VALUES('seeded','1')");
-    });
-  }
-  if (!one('SELECT 1 FROM users WHERE role=?', 'admin')) {
-    const pw = process.env.ADMIN_PASSWORD || genPassword(10);
-    const c = createUser('admin', null, 'admin', pw);
-    const msg = `\n  First admin account created\n  Username: ${c.username}\n  Password: ${c.password}\n  (log in, then use Accounts > Reset password to choose your own)\n`;
-    console.log(msg);
-    try { fs.writeFileSync(path.join(path.dirname(DB_FILE), 'FIRST_ADMIN_LOGIN.txt'), msg + '\n  Delete this file after you have logged in.\n'); } catch { /* ignore */ }
-  }
-}
-
 /* ---------- results engine ---------- */
 function gradeFor(score) {
   if (score >= 70) return ['A', 'Excellent'];
@@ -787,3 +695,94 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`School portal running on http://localhost:${PORT}`));
 }
 module.exports = { server, get db() { return db; }, buildResult, scoreSummary, gradeFor };
+if (process.env.DEMO_MODE === 'true') {
+  // 1. Ensure Demo Teacher & Demo Parent users exist
+  let teacherRow = one('SELECT * FROM teachers ORDER BY id ASC LIMIT 1');
+  if (!teacherRow) {
+    const t = run('INSERT INTO teachers(name, phone, email, qualification) VALUES(?,?,?,?)',
+      'Demo Teacher', '08000000001', 'teacher@demo.qudtech.com.ng', 'NCE / B.Sc');
+    teacherRow = { id: Number(t.lastInsertRowid) };
+  }
+  if (!one('SELECT id FROM users WHERE role=?', 'teacher')) {
+    createUser('teacher', teacherRow.id, 'demo-teacher', 'DemoPass123!');
+  }
+
+  let parentRow = one('SELECT * FROM parents ORDER BY id ASC LIMIT 1');
+  if (!parentRow) {
+    const p = run('INSERT INTO parents(name, phone, email, occupation) VALUES(?,?,?,?)',
+      'Demo Parent', '08000000002', 'parent@demo.qudtech.com.ng', 'Trader');
+    parentRow = { id: Number(p.lastInsertRowid) };
+  }
+  if (!one('SELECT id FROM users WHERE role=?', 'parent')) {
+    createUser('parent', parentRow.id, 'demo-parent', 'DemoPass123!');
+  }
+
+  // 2. Seed sample classes, subjects, students, assignments & grades if empty
+  if (!one('SELECT id FROM students LIMIT 1')) {
+    run('INSERT OR IGNORE INTO classes(name, position) VALUES(?,?)', 'JSS 1', 1);
+    run('INSERT OR IGNORE INTO classes(name, position) VALUES(?,?)', 'JSS 2', 2);
+    run('INSERT OR IGNORE INTO classes(name, position) VALUES(?,?)', 'SS 1', 3);
+
+    for (const subj of ['Mathematics', 'English Language', 'Basic Science', 'Economics']) {
+      run('INSERT OR IGNORE INTO subjects(name) VALUES(?)', subj);
+    }
+
+    const jss1 = one('SELECT id FROM classes WHERE name=?', 'JSS 1').id;
+    const ss1 = one('SELECT id FROM classes WHERE name=?', 'SS 1').id;
+    const math = one('SELECT id FROM subjects WHERE name=?', 'Mathematics').id;
+    const eng = one('SELECT id FROM subjects WHERE name=?', 'English Language').id;
+    const sci = one('SELECT id FROM subjects WHERE name=?', 'Basic Science').id;
+    const econ = one('SELECT id FROM subjects WHERE name=?', 'Economics').id;
+
+    // Assign Demo Teacher to JSS 1 & SS 1 subjects
+    run('INSERT OR IGNORE INTO assignments(teacher_id, class_id, subject_id) VALUES(?,?,?)', teacherRow.id, jss1, math);
+    run('INSERT OR IGNORE INTO assignments(teacher_id, class_id, subject_id) VALUES(?,?,?)', teacherRow.id, ss1, math);
+    run('INSERT OR IGNORE INTO assignments(teacher_id, class_id, subject_id) VALUES(?,?,?)', teacherRow.id, ss1, econ);
+
+    // Sample fake students (first 2 linked to Demo Parent)
+    const demoStudents = [
+      ['DEMO/2026/001', 'Amina', 'Bello', 'Female', jss1, parentRow.id],
+      ['DEMO/2026/002', 'Tunde', 'Adewale', 'Male', ss1, parentRow.id],
+      ['DEMO/2026/003', 'Chinedu', 'Okafor', 'Male', jss1, null],
+      ['DEMO/2026/004', 'Zainab', 'Musa', 'Female', ss1, null],
+      ['DEMO/2026/005', 'Samuel', 'Eze', 'Male', jss1, null],
+      ['DEMO/2026/006', 'Fatima', 'Yusuf', 'Female', ss1, null]
+    ];
+
+    for (const [adm, fn, ln, gender, clsId, pId] of demoStudents) {
+      const s = run(
+        'INSERT OR IGNORE INTO students(admission_no, first_name, last_name, gender, class_id, parent_id, status) VALUES(?,?,?,?,?,?,?)',
+        adm, fn, ln, gender, clsId, pId, 'active'
+      );
+      const stuId = Number(s.lastInsertRowid);
+      if (stuId) {
+        const subjs = clsId === jss1 ? [math, eng, sci] : [math, eng, econ];
+        for (const subId of subjs) {
+          run(
+            'INSERT OR IGNORE INTO grades(student_id, class_id, subject_id, session, term, ca, exam) VALUES(?,?,?,?,?,?,?)',
+            stuId, clsId, subId, '2025/2026', 1, 24, 54
+          );
+        }
+      }
+    }
+    console.log('Demo school data seeded.');
+  }
+}
+/* first run: classes, subjects and an admin account */
+function firstRun() {
+  if (!one("SELECT 1 FROM settings WHERE key='seeded'")) {
+    const names = ['Nursery 1', 'Nursery 2', 'Primary 1', 'Primary 2', 'Primary 3', 'Primary 4', 'Primary 5', 'Primary 6', 'JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'];
+    tx(() => {
+      names.forEach((n, i) => run('INSERT INTO classes(name,position) VALUES(?,?)', n, i + 1));
+      ['English Language', 'Mathematics', 'Basic Science', 'Social Studies', 'Civic Education', 'Computer Studies'].forEach(n => run('INSERT INTO subjects(name) VALUES(?)', n));
+      run("INSERT INTO settings(key,value) VALUES('seeded','1')");
+    });
+  }
+  if (!one('SELECT 1 FROM users WHERE role=?', 'admin')) {
+    const pw = process.env.ADMIN_PASSWORD || genPassword(10);
+    const c = createUser('admin', null, 'admin', pw);
+    const msg = `\n  First admin account created\n  Username: ${c.username}\n  Password: ${c.password}\n  (log in, then use Accounts > Reset password to choose your own)\n`;
+    console.log(msg);
+    try { fs.writeFileSync(path.join(path.dirname(DB_FILE), 'FIRST_ADMIN_LOGIN.txt'), msg + '\n  Delete this file after you have logged in.\n'); } catch { /* ignore */ }
+  }
+}
