@@ -719,7 +719,7 @@ boot().catch(e => { $('#app').innerHTML = `<div class="wrap"><div class="note" s
 
 <script>
 async function demoLogin(role) {
-  const res = await fetch('/api/auth/demo-login', {
+  const res = await fetch('/api/demo-login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ role })
