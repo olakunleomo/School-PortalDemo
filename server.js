@@ -132,6 +132,18 @@ function defaultUsername(role, refId) {
   const p = one(`SELECT name FROM ${t} WHERE id=?`, refId);
   return p && (slug(p.name.split(/\s+/)[0]) + refId);
 }
+if (process.env.DEMO_MODE === 'true') {
+  if (!one('SELECT id FROM users WHERE role=?', 'teacher')) {
+    const t = run('INSERT INTO teachers(name, phone, email, qualification) VALUES(?,?,?,?)',
+      'Demo Teacher', '08000000001', 'teacher@demo.qudtech.com.ng', 'NCE / B.Sc');
+    createUser('teacher', Number(t.lastInsertRowid), 'demo-teacher', 'DemoPass123!');
+  }
+  if (!one('SELECT id FROM users WHERE role=?', 'parent')) {
+    const p = run('INSERT INTO parents(name, phone, email) VALUES(?,?,?)',
+      'Demo Parent', '08000000002', 'parent@demo.qudtech.com.ng');
+    createUser('parent', Number(p.lastInsertRowid), 'demo-parent', 'DemoPass123!');
+  }
+}
 
 /* first run: classes, subjects and an admin account */
 function firstRun() {
