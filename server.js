@@ -342,27 +342,17 @@ route('POST', '/api/logout', null, ({ user }) => {
   return { __send: true, body: { ok: true }, headers: { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' } };
 });
 route('GET', '/api/me', null, ({ user }) => user ? { id: user.id, username: user.username, role: user.role, ref_id: user.ref_id, name: displayName(user) } : { __send: true, status: 401, body: { error: 'Not logged in' } });
-app.post('/api/auth/demo-login', (req, res) => {
-  if (process.env.DEMO_MODE !== 'true') {
-    return res.status(403).json({ error: 'Demo mode is disabled.' });
-  }
-
-  const roleEmails = {
-    admin: 'demo-admin@qudtech.com.ng',
-    teacher: 'demo-teacher@qudtech.com.ng',
-    parent: 'demo-parent@qudtech.com.ng'
-  };
-
-  const email = roleEmails[req.body.role];
-  if (!email) return res.status(400).json({ error: 'Invalid demo role.' });
-
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
-  if (!user) return res.status(404).json({ error: 'Demo account not seeded.' });
-
-  // Reuse your existing session / JWT login logic here:
-  req.session.userId = user.id;
-  req.session.role = user.role;
-  res.json({ ok: true, redirect: '/dashboard' });
+route('POST', '/api/demo-login', null, ({ body, req }) => {
+  if (process.env.DEMO_MODE !== 'true') throw new HttpError(403, 'Demo mode is disabled');
+  const role = String(body.role || '').trim();
+  if (!['admin', 'teacher', 'parent'].includes(role)) throw new HttpError(400, 'Invalid demo role');
+  const u = one('SELECT * FROM users WHERE role=? AND active=1 ORDER BY id ASC LIMIT 1', role);
+  if (!u) throw new HttpError(404, `No active ${role} account found for demo`);
+  const token = crypto.randomBytes(32).toString('hex');
+  run('DELETE FROM sessions WHERE expires<?', Date.now());
+  run('INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)', token, u.id, Date.now() + 7 * 864e5);
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  return { __send: true, body: { ok: true }, headers: { 'Set-Cookie': `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${7 * 86400}${secure}` } };
 });
 /* ---------- settings, stats ---------- */
 route('PUT', '/api/settings', ADMIN, ({ body }) => saveSettings(body));
