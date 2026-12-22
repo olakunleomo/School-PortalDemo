@@ -54,3 +54,25 @@ Once it's online with HTTPS, open it on a phone:
 - Android (Chrome): menu ⋮ → "Install app" / "Add to Home screen".
 - iPhone (Safari): Share → "Add to Home Screen".
 It opens full-screen with the school icon. Replace public/icon-192.png, icon-512.png and apple-touch-icon.png with your own logo if you like.
+# Secondary School Management Portal (Interactive Demo)
+
+A zero-dependency web application built with **Node.js (`node:http`)** and **SQLite (`node:sqlite`)** for managing school administration, academic records, and examination results.
+
+**Live Demo:** https://schoolportaldemo-jke9.onrender.com  
+*(Use the 1-click **Demo Admin**, **Demo Teacher**, or **Demo Parent** buttons on the login page. All records are 100% synthetic sample data.)*
+
+## Features
+- **Role-Based Access Control:** Separate workflows and permissions for Administrators, Teachers, Parents, and Students using `HttpOnly` session cookies.
+- **Academic & Result Management:** Manage classes, subjects, teacher subject assignments, continuous assessment (`CA`) and exam scores, and report cards.
+- **1-Click Demo Sandbox:** Controlled by `DEMO_MODE=true`, automatically seeding sample classes, subjects, students, assignments, and grades on startup.
+- **Zero External Dependencies:** Built using only Node.js built-in modules (`node:http`, `node:sqlite`, `node:crypto`, `node:fs`).
+
+## Tech Stack
+- **Backend:** Node.js 22.5+ (`node:http`, `node:sqlite`, `node:crypto`)
+- **Frontend:** HTML, CSS, Vanilla JavaScript
+
+## Run Locally
+```bash
+DEMO_MODE=true npm start
+```
+Open `http://localhost:3000` in your browser.
