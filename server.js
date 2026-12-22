@@ -349,11 +349,6 @@ route('POST', '/api/login', null, ({ body, req }) => {
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
   return { __send: true, body: { ok: true }, headers: { 'Set-Cookie': `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${7 * 86400}${secure}` } };
 });
-route('POST', '/api/logout', null, ({ user }) => {
-  if (user) run('DELETE FROM sessions WHERE token=?', user.token);
-  return { __send: true, body: { ok: true }, headers: { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' } };
-});
-route('GET', '/api/me', null, ({ user }) => user ? { id: user.id, username: user.username, role: user.role, ref_id: user.ref_id, name: displayName(user) } : { __send: true, status: 401, body: { error: 'Not logged in' } });
 route('POST', '/api/demo-login', null, ({ body, req }) => {
   if (process.env.DEMO_MODE !== 'true') throw new HttpError(403, 'Demo mode is disabled');
   const role = String(body.role || '').trim();
@@ -366,6 +361,12 @@ route('POST', '/api/demo-login', null, ({ body, req }) => {
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
   return { __send: true, body: { ok: true }, headers: { 'Set-Cookie': `sid=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${7 * 86400}${secure}` } };
 });
+route('POST', '/api/logout', null, ({ user }) => {
+  if (user) run('DELETE FROM sessions WHERE token=?', user.token);
+  return { __send: true, body: { ok: true }, headers: { 'Set-Cookie': 'sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0' } };
+});
+route('GET', '/api/me', null, ({ user }) => user ? { id: user.id, username: user.username, role: user.role, ref_id: user.ref_id, name: displayName(user) } : { __send: true, status: 401, body: { error: 'Not logged in' } });
+
 /* ---------- settings, stats ---------- */
 route('PUT', '/api/settings', ADMIN, ({ body }) => saveSettings(body));
 route('GET', '/api/stats', ADMIN, () => ({
